@@ -8,9 +8,12 @@ average stake. Shows averages by default; tick the box for a per-epoch breakdown
 Run:  streamlit run streamlit_app.py
 """
 import os
+from dateutil.relativedelta import relativedelta
 import numpy as np
 import pandas as pd
 import streamlit as st
+
+MAX_RANGE = relativedelta(months=2)  # date range is capped at 2 months
 
 DATA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard_data.csv")
 LAMPORTS_PER_SOL = 1_000_000_000
@@ -145,10 +148,11 @@ leader_b = label_to_leader.get(sel_b)
 
 dmin_d = df["date"].min().date()
 dmax_d = df["date"].max().date()
+default_start = max(dmin_d, dmax_d - MAX_RANGE)  # start with a 2-month window
 c3, c4 = st.columns([2, 1])
 date_sel = c3.date_input(
-    "Date range",
-    value=(dmin_d, dmax_d),
+    "Date range (max 2 months)",
+    value=(default_start, dmax_d),
     min_value=dmin_d,
     max_value=dmax_d,
     format="YYYY-MM-DD",
@@ -163,6 +167,10 @@ with c4:
     st.write("")  # spacer to align with the date input
     per_epoch = st.checkbox("Show per-epoch breakdown", value=False)
 
+range_too_long = end_d > start_d + MAX_RANGE
+if range_too_long:
+    c3.warning("Date range is limited to 2 months — please pick a shorter window.")
+
 st.divider()
 
 st.caption(
@@ -174,6 +182,9 @@ st.caption(
 
 if leader_a is None or leader_b is None:
     st.info("Enter two valid validators (name or leader pubkey) above to see the comparison.")
+    st.stop()
+
+if range_too_long:
     st.stop()
 
 start_ts = pd.Timestamp(start_d, tz="UTC")
